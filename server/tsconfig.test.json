@@ -3,6 +3,6 @@
   "compilerOptions": {
     "outDir": ".test-dist"
   },
-  "include": ["call-registry.ts", "ice-config.ts", "*.test.ts"],
+  "include": ["call-registry.ts", "ice-config.ts", "posthog.ts", "*.test.ts"],
   "exclude": ["node_modules"]
 }

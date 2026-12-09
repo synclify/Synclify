@@ -1,4 +1,4 @@
-import "./instrument";
+import "dotenv/config";
 import { App, HttpResponse } from "uWebSockets.js";
 import { Server, Socket } from "socket.io";
 import crypto from "crypto";
@@ -9,6 +9,14 @@ import {
   type CallMediaState,
 } from "./call-registry";
 import { createIceConfig } from "./ice-config";
+import {
+  captureServerException,
+  initPostHog,
+  resolvePostHogProxyHosts,
+  shutdownPostHog,
+} from "./posthog";
+
+initPostHog();
 
 const app = App();
 
@@ -93,57 +101,8 @@ app.get("/create", (res, req) => {
   res.end(code);
 });
 
-app.post("/t", async (res, req) => {
-  try {
-    res.onAborted(() => {
-      res.aborted = true;
-    });
-    res.writeHeader("Access-Control-Allow-Origin", "*");
-    res.writeHeader("Access-Control-Allow-Methods", "OPTIONS, POST");
-    res.writeHeader(
-      "Access-Control-Allow-Headers",
-      "origin, content-type, accept, x-requested-with",
-    );
-    res.writeHeader("Access-Control-Max-Age", "3600");
-
-    const envelope = await readJson(res);
-
-    const host = process.env.SENTRY_HOST;
-
-    const projectId = process.env.SENTRY_PROJECT_ID;
-
-    const url = `https://${host}/api/${projectId}/envelope/?sentry_key=${process.env.SENTRY_KEY}`;
-
-    const options = {
-      headers: {
-        "Content-Type": "application/x-sentry-envelope",
-      },
-    };
-
-    const response = await fetch(url, {
-      method: "POST",
-      headers: options.headers,
-      body: envelope,
-    });
-
-    const resData = await response.text();
-    if (!res.aborted) {
-      res.cork(() => {
-        res.writeStatus("201");
-        res.end(JSON.stringify({ message: "Success", data: resData }));
-      });
-    }
-  } catch (error) {
-    if (!res.aborted) {
-      res.cork(() => {
-        res.writeStatus("400 Bad Request");
-        res.end(JSON.stringify({ message: "invalid request", error }));
-      });
-    }
-  }
-});
-const POSTHOG_API_HOST = "eu.i.posthog.com";
-const POSTHOG_ASSET_HOST = "eu-assets.i.posthog.com";
+const { apiHost: POSTHOG_API_HOST, assetHost: POSTHOG_ASSET_HOST } =
+  resolvePostHogProxyHosts();
 
 function corsHeaders(res: HttpResponse) {
   res.writeHeader("Access-Control-Allow-Origin", "*");
@@ -249,6 +208,13 @@ function proxyToPostHog(method: "GET" | "POST" | "HEAD") {
         query: requestQuery,
         error: err,
       });
+      captureServerException(err, {
+        properties: {
+          component: "posthog-proxy",
+          method,
+          path: requestPath,
+        },
+      });
       if (!res.aborted) {
         res.cork(() => {
           res.writeStatus("502 Bad Gateway");
@@ -306,6 +272,25 @@ const port = Number(process.env.PORT || 3000);
 
 app.listen(port, () => {
   console.log(`listening on *:${port}`);
+});
+
+let shuttingDown = false;
+async function handleShutdown(signal: NodeJS.Signals) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try {
+    await shutdownPostHog();
+  } catch (err) {
+    console.error(`Error shutting down PostHog on ${signal}:`, err);
+  }
+  process.exit(0);
+}
+
+process.once("SIGINT", () => {
+  void handleShutdown("SIGINT");
+});
+process.once("SIGTERM", () => {
+  void handleShutdown("SIGTERM");
 });
 
 function isEmpty(room: string) {
@@ -878,41 +863,6 @@ function readBody(res: HttpResponse): Promise<Buffer> {
         resolve(buffer ? Buffer.concat([buffer, chunk]) : chunk);
       } else {
         buffer = buffer ? Buffer.concat([buffer, chunk]) : chunk;
-      }
-    });
-  });
-}
-
-function readJson(res: HttpResponse): Promise<string> {
-  let buffer: Buffer;
-  return new Promise((resolve, reject) => {
-    res.onData((ab, isLast) => {
-      let chunk = Buffer.from(ab);
-      if (isLast) {
-        let json;
-        if (buffer) {
-          try {
-            json = Buffer.concat([buffer, chunk]).toString();
-          } catch (e) {
-            reject(e);
-            return;
-          }
-          resolve(json);
-        } else {
-          try {
-            json = chunk.toString();
-          } catch (e) {
-            reject(e);
-            return;
-          }
-          resolve(json);
-        }
-      } else {
-        if (buffer) {
-          buffer = Buffer.concat([buffer, chunk]);
-        } else {
-          buffer = Buffer.concat([chunk]);
-        }
       }
     });
   });

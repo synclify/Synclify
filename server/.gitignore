@@ -104,7 +104,4 @@ dist
 # TernJS port file
 .tern-port
 
-# Sentry Config File
-.sentryclirc
-
 .DS_Store
