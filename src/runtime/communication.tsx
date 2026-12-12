@@ -318,6 +318,7 @@ function CommunicationApp() {
     width: PANEL_DEFAULT_WIDTH,
     height: PANEL_HEIGHT
   })
+  const suppressPanelClickRef = useRef(false)
   const overlayPointerRef = useRef({ active: false, x: 0, y: 0, bx: 0, by: 0 })
 
   useEffect(() => {
@@ -550,8 +551,11 @@ function CommunicationApp() {
   }
 
   const onBubbleDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return
     event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {}
     const rect = event.currentTarget.getBoundingClientRect()
     bubbleWidthRef.current = rect.width
     pointerRef.current = {
@@ -586,8 +590,13 @@ function CommunicationApp() {
   }
   const onBubbleUp = (event: React.PointerEvent<HTMLButtonElement>) => {
     const start = pointerRef.current
+    if (!start.active) return
     start.active = false
     setDragging(false)
+    if (event.type === "pointercancel") {
+      start.moved = false
+      return
+    }
     if (!start.moved) return
     const position = snapBubblePosition(
       {
@@ -626,10 +635,14 @@ function CommunicationApp() {
   }
 
   const onPanelDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return
     const target = event.target as HTMLElement
     if (!target.closest("[data-panel-drag-handle]")) return
     event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
+    suppressPanelClickRef.current = false
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {}
     panelPointerRef.current = {
       active: true,
       moved: false,
@@ -665,10 +678,16 @@ function CommunicationApp() {
     if (!start.active) return
     start.active = false
     setPanelDragging(false)
+    if (event.type === "pointercancel") {
+      start.moved = false
+      return
+    }
+    suppressPanelClickRef.current = true
+    window.setTimeout(() => {
+      suppressPanelClickRef.current = false
+    }, 0)
     if (!start.moved) {
-      if (event.type !== "pointercancel") {
-        dispatch({ kind: "setPresentation", mode: "minimized" })
-      }
+      dispatch({ kind: "setPresentation", mode: "minimized" })
       return
     }
     const position = clampPanelPosition(
@@ -744,11 +763,14 @@ function CommunicationApp() {
     return { size, position }
   }
   const onResizeDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
     const rect = panelRef.current?.getBoundingClientRect()
     if (!rect) return
-    event.currentTarget.setPointerCapture(event.pointerId)
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {}
     resizePointerRef.current = {
       active: true,
       x: event.clientX,
@@ -844,7 +866,10 @@ function CommunicationApp() {
       panelSize?.height ??
       (adaptiveCallLayout
         ? "auto"
-        : Math.min(PANEL_HEIGHT, window.innerHeight - EDGE_MARGIN * 2)),
+        : Math.min(
+            PANEL_HEIGHT,
+            window.innerHeight - EDGE_MARGIN * 2 - PANEL_BUBBLE_SPACE
+          )),
     minWidth: Math.min(PANEL_MIN_WIDTH, window.innerWidth - EDGE_MARGIN * 2),
     minHeight: Math.min(
       PANEL_MIN_HEIGHT,
@@ -853,9 +878,12 @@ function CommunicationApp() {
     maxHeight: window.innerHeight - EDGE_MARGIN * 2 - PANEL_BUBBLE_SPACE
   }
   const onOverlayDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return
     const target = event.target as HTMLElement
     if (target.closest("button")) return
-    event.currentTarget.setPointerCapture(event.pointerId)
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {}
     overlayPointerRef.current = {
       active: true,
       x: event.clientX,
@@ -972,7 +1000,7 @@ function CommunicationApp() {
         <div
           ref={panelRef}
           className={cn(
-            "fixed z-[2147483645] overflow-visible rounded-[17px] border border-[#f4b238]/25 shadow-[0_32px_90px_rgba(0,0,0,.65)] transition-[width,height] duration-200",
+            "fixed z-[2147483647] overflow-visible rounded-[17px] border border-[#f4b238]/25 shadow-[0_32px_90px_rgba(0,0,0,.65)] transition-[width,height] duration-200",
             panelResizing && "select-none transition-none"
           )}
           style={panelStyle}
@@ -989,6 +1017,13 @@ function CommunicationApp() {
             )}
             aria-label="Minimize or move communication window"
             title="Click to minimize · drag to move"
+            onClick={() => {
+              if (suppressPanelClickRef.current) {
+                suppressPanelClickRef.current = false
+                return
+              }
+              dispatch({ kind: "setPresentation", mode: "minimized" })
+            }}
             onKeyDown={onPanelKeyDown}>
             <img
               className="pointer-events-none block h-6 w-[27px] select-none object-contain"
@@ -1028,7 +1063,7 @@ function CommunicationApp() {
       {snapshot.inCall && snapshot.presentation.mode === "floating" && (
         <aside
           className={cn(
-            "fixed z-[2147483646] w-[220px] touch-none overflow-hidden rounded-2xl border border-[#f4b238]/30 bg-[#0b0d12] shadow-[0_24px_72px_rgba(0,0,0,.7)]",
+            "fixed z-[2147483647] w-[220px] touch-none overflow-hidden rounded-2xl border border-[#f4b238]/30 bg-[#0b0d12] shadow-[0_24px_72px_rgba(0,0,0,.7)]",
             overlayCollapsed && "w-[156px] rounded-[25px]"
           )}
           style={{ right: overlayPos.x, top: overlayPos.y }}

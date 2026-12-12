@@ -282,7 +282,7 @@ function ReactionsApp() {
         background: "rgba(12, 14, 20, 0.85)",
         backdropFilter: "blur(12px)",
         border: "1px solid rgba(255,255,255,0.08)",
-        zIndex: 2147483648,
+        zIndex: 2147483644,
         boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
         pointerEvents: "auto",
         userSelect: "none"
@@ -374,7 +374,7 @@ function ReactionsApp() {
           bottom: floatBottom,
           fontSize: floatSize,
           pointerEvents: "none",
-          zIndex: 2147483644,
+          zIndex: 2147483643,
           animation: `synclify-emoji-${fe.id} 2s ease-out forwards`
         }}>
         {fe.emoji}

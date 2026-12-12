@@ -398,7 +398,7 @@ function PlayerControls({
           inset: 0,
           bottom: 52,
           cursor: visible ? "default" : "none",
-          zIndex: 2147483646
+          zIndex: 1
         }}
       />
 
@@ -422,7 +422,7 @@ function PlayerControls({
             justifyContent: "center",
             color: TEXT_PRIMARY,
             pointerEvents: "none",
-            zIndex: 2147483647
+            zIndex: 2
           }}>
           {flash === "play" ? <PlayIcon /> : <PauseIcon />}
         </div>
@@ -435,7 +435,7 @@ function PlayerControls({
           position: "absolute",
           top: 10,
           right: 10,
-          zIndex: 2147483647
+          zIndex: 3
         }}>
         <button
           onClick={onDisable}
@@ -492,7 +492,7 @@ function PlayerControls({
           display: "flex",
           alignItems: "center",
           padding: "0 12px",
-          zIndex: 2147483647,
+          zIndex: 3,
           opacity: visible ? 1 : 0,
           pointerEvents: visible ? "auto" : "none",
           transition: "opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1)"
@@ -535,7 +535,7 @@ function PlayerControls({
           color: TEXT_PRIMARY,
           fontFamily: FONT,
           fontSize: 12,
-          zIndex: 2147483647,
+          zIndex: 3,
           userSelect: "none",
           opacity: visible ? 1 : 0,
           pointerEvents: visible ? "auto" : "none",
@@ -688,7 +688,8 @@ function ReEnableBadge({
   useEffect(() => {
     const el = document.createElement("div")
     el.className = "synclify-reenable-host"
-    el.style.cssText = "position:relative;display:inline-block;line-height:0"
+    el.style.cssText =
+      "position:relative;display:inline-block;line-height:0;isolation:isolate"
 
     videoEl.parentNode!.insertBefore(el, videoEl)
     el.appendChild(videoEl)
@@ -712,7 +713,7 @@ function ReEnableBadge({
         position: "absolute",
         top: 10,
         right: 10,
-        zIndex: 2147483647
+        zIndex: 3
       }}>
       <button
         onClick={onEnable}
@@ -818,6 +819,7 @@ function PlayerManager() {
     w.setAttribute(WRAPPER_ATTR, "")
     w.style.cssText = [
       "position: relative",
+      "isolation: isolate",
       "background: #000",
       "overflow: hidden",
       "line-height: 0"
